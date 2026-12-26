@@ -313,7 +313,7 @@ function blockRowHTML(b, i, mode) {
   const divider = isDivider(b);
   const has = !!String(b.content || '').trim();
   const selected = selectedBlockIds.has(b.id);
-  const dragGrip = `<span class="row-grip" data-drag-handle="1" draggable="true" title="拖动调整位置" aria-label="拖动调整第 ${i + 1} 条的位置" role="button" tabindex="-1">${icon('dots-three', 15)}</span>`;
+  const dragGrip = `<span class="row-grip" data-drag-handle="1" title="按住拖动调整位置" aria-label="拖动调整第 ${i + 1} 条的位置" role="button" tabindex="-1">${icon('dots-three', 15)}</span>`;
   const check = `<label class="row-check" title="选择第 ${i + 1} 条"><input type="checkbox" data-role="select" aria-label="选择第 ${i + 1} 条" ${selected ? 'checked' : ''}></label>`;
   const tools = [];
   if (mode === 'studio') {
@@ -327,7 +327,7 @@ function blockRowHTML(b, i, mode) {
       ${dragGrip}
       ${check}
       <span class="divider-tag">${icon('list', 14)}分界线</span>
-      <input class="row-input divider-input ${has ? '' : 'is-empty'}" data-role="divider-content" value="${esc(b.content || '')}" placeholder="在分界线上填写内容（可选，如：验收标准）" aria-label="第 ${i + 1} 条分界线内容" autocomplete="off" spellcheck="false">
+      <textarea class="row-input divider-input ${has ? '' : 'is-empty'}" data-role="divider-content" rows="1" placeholder="在分界线上填写内容（可选，如：验收标准）" aria-label="第 ${i + 1} 条分界线内容" autocomplete="off" spellcheck="false">${esc(b.content || '')}</textarea>
       <span class="row-tools">${tools.join('')}</span>
     </div>`;
   }
@@ -336,7 +336,7 @@ function blockRowHTML(b, i, mode) {
     ${dragGrip}
     ${check}
     <span class="verb-select-wrap"><select class="verb-select" data-role="verb" aria-label="第 ${i + 1} 条的动作动词">${blockOptionsHTML(b.verb)}</select><span class="sel-arrow">${icon('caret-down', 12)}</span></span>
-    <input class="row-input ${has ? '' : 'is-empty'}" data-role="content" value="${esc(b.content || '')}" placeholder="补充「${esc(b.verb)}」要执行的具体内容" aria-label="第 ${i + 1} 条补充内容" autocomplete="off" spellcheck="false">
+    <textarea class="row-input ${has ? '' : 'is-empty'}" data-role="content" rows="1" placeholder="补充「${esc(b.verb)}」要执行的具体内容" aria-label="第 ${i + 1} 条补充内容" autocomplete="off" spellcheck="false">${esc(b.content || '')}</textarea>
     <span class="row-tools">${tools.join('')}</span>
   </div>`;
 }
@@ -352,6 +352,21 @@ function renderClauseList() {
   const empty = `<div class="clause-empty"><b>还没有子句</b>从左侧动词库点一个动词、用上方快捷添加，或点“添加子句”开始。</div>`;
   wrap.innerHTML = state.doc.blocks.length ? state.doc.blocks.map((b, i) => blockRowHTML(b, i, 'studio')).join('') : empty;
   renderSelectionBar();
+  resizeClauseInputs();
+}
+function autoGrowTextarea(ta) {
+  if (!ta || ta.tagName !== 'TEXTAREA') return;
+  ta.style.height = 'auto';
+  const next = Math.max(34, ta.scrollHeight);
+  ta.style.height = `${next}px`;
+  ta.style.overflowY = 'hidden';
+}
+function autoGrowRow(row) {
+  if (!row) return;
+  row.querySelectorAll('textarea.row-input').forEach(autoGrowTextarea);
+}
+function resizeClauseInputs() {
+  $$('#clauseList .clause-row, #heroBlocks .clause-row').forEach(autoGrowRow);
 }
 function renderSelectionBar() {
   const ids = state.doc.blocks.filter(b => selectedBlockIds.has(b.id)).map(b => b.id);
@@ -393,10 +408,12 @@ function setAllBlocksSelected(checked) {
 function moveBlock(dragId, targetId, after) {
   if (!dragId || dragId === targetId) return;
   const from = state.doc.blocks.findIndex(b => b.id === dragId); if (from < 0) return;
+  const beforeIds = state.doc.blocks.map(b => b.id).join(',');
   const item = state.doc.blocks.splice(from, 1)[0];
   const ti = state.doc.blocks.findIndex(b => b.id === targetId);
   if (ti < 0) state.doc.blocks.push(item);
   else state.doc.blocks.splice(after ? ti + 1 : ti, 0, item);
+  if (state.doc.blocks.map(b => b.id).join(',') === beforeIds) return;
   renderHeroBlocks(); renderClauseList(); onDocEdited();
   toast('已拖动调整位置');
 }
@@ -591,10 +608,12 @@ function handleBlockInput(e) {
   if (e.target.dataset.role === 'divider-content') {
     b.content = sanitizeDividerContent(e.target.value);
     e.target.classList.toggle('is-empty', !b.content);
+    if (e.target.tagName === 'TEXTAREA') autoGrowTextarea(e.target);
     onDocEdited();
   } else if (e.target.dataset.role === 'content') {
     b.content = e.target.value;
     e.target.classList.toggle('is-empty', !b.content.trim());
+    if (e.target.tagName === 'TEXTAREA') autoGrowTextarea(e.target);
     onDocEdited();
   } else if (e.target.dataset.role === 'verb') {
     b.verb = sanitizeVerbName(e.target.value) || '新增';
@@ -626,69 +645,70 @@ function bindBlockContainer(container) {
     const row = e.target.closest('.clause-row'); if (!row) return;
     addBlock('新增', '', container.id === 'heroBlocks' ? 'hero' : 'studio', row.dataset.blockId);
   });
-  // drag & drop sorting
-  let dragBlockId = null;
+  // pointer drag sorting — works in browser and Tauri WebView (no native DnD dependence)
+  let dragId = null, dragRow = null, dragPointerId = null, dragStartX = 0, dragStartY = 0;
+  let dragMoved = false, dropTargetId = null, dropAfter = false;
   const clearMarkers = () => container.querySelectorAll('.drop-before,.drop-after').forEach(el => el.classList.remove('drop-before','drop-after'));
-  container.addEventListener('dragstart', e => {
-    const grip = e.target.closest('[data-drag-handle]');
-    if (!grip) { e.preventDefault(); return; }
-    const row = grip.closest('.clause-row'); if (!row) return;
-    dragBlockId = row.dataset.blockId;
-    try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragBlockId); } catch (err) {}
-    requestAnimationFrame(() => row.classList.add('is-dragging'));
-  });
-  container.addEventListener('dragover', e => {
-    if (!dragBlockId) return;
-    e.preventDefault();
-    try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
-    const dragging = container.querySelector('.clause-row.is-dragging');
-    let row = e.target.closest ? e.target.closest('.clause-row') : null;
-    if (row === dragging) row = null;
-    clearMarkers();
-    if (row) {
-      const rect = row.getBoundingClientRect();
-      row.classList.add(e.clientY > rect.top + rect.height / 2 ? 'drop-after' : 'drop-before');
-    } else {
-      const rows = [...container.querySelectorAll('.clause-row')].filter(r => r !== dragging);
-      const last = rows[rows.length - 1];
-      if (last) last.classList.add('drop-after');
-    }
-  });
-  container.addEventListener('drop', e => {
-    if (!dragBlockId) return;
-    e.preventDefault();
-    clearMarkers();
-    const dragging = container.querySelector('.clause-row.is-dragging');
-    const row = e.target.closest ? e.target.closest('.clause-row') : null;
-    let targetRow = row;
-    if (targetRow && dragging && targetRow === dragging) {
-      const others = [...container.querySelectorAll('.clause-row')].filter(r => r !== dragging);
-      const rect = dragging.getBoundingClientRect();
-      targetRow = others.find(r => { const rr = r.getBoundingClientRect(); return e.clientY <= rr.top + rr.height / 2; }) || others[others.length - 1] || null;
-      if (targetRow) {
-        const rr = targetRow.getBoundingClientRect();
-        const after = e.clientY > rr.top + rr.height / 2;
-        const id = dragBlockId; dragBlockId = null;
-        dragging.classList.remove('is-dragging');
-        moveBlock(id, targetRow.dataset.blockId, after);
-        return;
-      }
-    }
-    const targetId = targetRow ? targetRow.dataset.blockId : null;
-    let after = false;
-    if (targetRow) {
-      const rect = targetRow.getBoundingClientRect();
-      after = e.clientY > rect.top + rect.height / 2;
-    }
-    const id = dragBlockId; dragBlockId = null;
-    dragging?.classList.remove('is-dragging');
-    if (targetId && targetId !== id) moveBlock(id, targetId, after);
-  });
-  container.addEventListener('dragend', () => {
-    dragBlockId = null;
+  const cleanupDrag = () => {
     clearMarkers();
     container.querySelectorAll('.clause-row.is-dragging').forEach(r => r.classList.remove('is-dragging'));
+    document.body.classList.remove('is-row-dragging');
+    dragId = null; dragRow = null; dragPointerId = null; dragMoved = false; dropTargetId = null; dropAfter = false;
+  };
+  const updateDropTarget = (x, y) => {
+    if (!dragRow) return;
+    const cr = container.getBoundingClientRect();
+    if (y < cr.top + 34) container.scrollTop -= 12;
+    else if (y > cr.bottom - 34) container.scrollTop += 12;
+    const rows = [...container.querySelectorAll('.clause-row')].filter(r => r !== dragRow);
+    clearMarkers();
+    dropTargetId = null; dropAfter = false;
+    if (!rows.length) return;
+    const next = rows.find(r => {
+      const rr = r.getBoundingClientRect();
+      return y < rr.top + rr.height / 2;
+    });
+    const target = next || rows[rows.length - 1];
+    const after = !next;
+    target.classList.add(after ? 'drop-after' : 'drop-before');
+    dropTargetId = target.dataset.blockId;
+    dropAfter = after;
+  };
+  const onPointerMove = e => {
+    if (!dragId || e.pointerId !== dragPointerId) return;
+    if (!dragMoved) {
+      if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < 4) return;
+      dragMoved = true;
+      dragRow.classList.add('is-dragging');
+      document.body.classList.add('is-row-dragging');
+    }
+    e.preventDefault();
+    updateDropTarget(e.clientX, e.clientY);
+  };
+  const finishDrag = e => {
+    if (!dragId || (e && e.pointerId !== undefined && e.pointerId !== dragPointerId)) return;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', finishDrag);
+    window.removeEventListener('pointercancel', finishDrag);
+    const id = dragId, targetId = dropTargetId, after = dropAfter, moved = dragMoved;
+    try { if (dragRow) { const grip = dragRow.querySelector('[data-drag-handle]'); if (grip && grip.hasPointerCapture && e && e.pointerId !== undefined) grip.releasePointerCapture(e.pointerId); } } catch (err) {}
+    cleanupDrag();
+    if (moved && targetId && targetId !== id) moveBlock(id, targetId, after);
+  };
+  container.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const grip = e.target.closest ? e.target.closest('[data-drag-handle]') : null;
+    if (!grip) return;
+    const row = grip.closest('.clause-row'); if (!row || !container.contains(row)) return;
+    e.preventDefault();
+    dragId = row.dataset.blockId; dragRow = row; dragPointerId = e.pointerId;
+    dragStartX = e.clientX; dragStartY = e.clientY; dragMoved = false; dropTargetId = null; dropAfter = false;
+    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
   });
+  window.addEventListener('blur', () => { if (dragId) { window.removeEventListener('pointermove', onPointerMove); window.removeEventListener('pointerup', finishDrag); window.removeEventListener('pointercancel', finishDrag); cleanupDrag(); } });
 }
 
 /* ── system prompt ─────────────────────────────────────────── */
@@ -933,6 +953,7 @@ function handleCustomVerbSubmit(e) {
 
 /* ── events ────────────────────────────────────────────────── */
 function bindEvents() {
+  window.addEventListener('resize', debounce(resizeClauseInputs, 60));
   $('#openSettings').addEventListener('click', () => openSettings('prompt'));
   $('#footerSettings')?.addEventListener('click', () => openSettings('prompt'));
   $('#syncPill').addEventListener('click', () => { switchTab('archive'); toast('草稿与存档自动保存在当前浏览器'); });

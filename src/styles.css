@@ -873,7 +873,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .studio .editor-col{display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
 .studio .editor-col .clause-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1px 3px 4px 1px;scrollbar-width:thin;scrollbar-color:rgba(82,98,92,.36) transparent}
 .studio .editor-col .format-meter{flex:none;margin-top:10px}
-.studio .pipe-col{display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px;border-right:0}
+.studio .pipe-col{display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px;border-right:0;border-top:0;padding-top:14px;grid-column:auto}
 .studio .pipe-tabs{flex:none}
 .studio .pipe-panels{flex:1;min-height:0;display:flex;max-width:none}
 .studio .pipe-panels>.tab-panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin;scrollbar-color:rgba(82,98,92,.36) transparent}
@@ -890,25 +890,6 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .label-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
 .label-row label{margin:0}
 .label-row .text-btn{font-size:12px;white-space:nowrap}
-@media(max-width:1320px){
-  html,body{height:auto}
-  body{display:block;overflow:auto}
-  .topbar{height:56px}
-  .app-shell{display:block}
-  .studio{display:block;padding:0}
-  .studio>.wrap-wide{padding:0}
-  .studio .workbench{height:auto;min-height:calc(100vh - 56px);border-radius:0;border-left:0;border-right:0;box-shadow:none}
-  .studio .wb-grid{display:grid;grid-template-columns:1fr;overflow:visible}
-  .studio .wb-col{height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--line);padding:16px 14px 18px}
-  .studio .wb-col:last-child{border-bottom:0}
-  .studio .lib-col .verb-grid{max-height:470px;flex:none;overflow-y:auto}
-  .studio .editor-col{overflow:visible}
-  .studio .editor-col .clause-list{overflow:visible;flex:none}
-  .studio .pipe-col{overflow:visible}
-  .studio .pipe-panels>.tab-panel{overflow:visible}
-  .studio .gh-list,.studio .archive-list{max-height:330px}
-  .studio .workbench{border-top:0}
-}
 @media(max-width:720px){
   .modal-tabs{overflow-x:auto;flex-wrap:nowrap}
   .modal-tab{flex:0 0 auto}
@@ -1082,3 +1063,22 @@ html{scrollbar-width:thin;scrollbar-color:rgba(82,98,92,.32) transparent}
   .select-all-wrap span{display:none}
   .quick-add-bar .btn{padding:0 8px}
 }
+
+/* ── v1.0.1: fixed workbench architecture + adaptive task rows ── */
+html,body{min-width:1024px}
+body{overflow-x:auto;overflow-y:hidden}
+body.is-row-dragging,body.is-row-dragging *{cursor:grabbing !important;user-select:none !important}
+.clause-row{align-items:start}
+.row-idx,.row-grip,.row-check{margin-top:3px}
+.row-tools{padding-top:3px}
+.verb-select-wrap{margin-top:0}
+textarea.row-input{display:block;height:34px;min-height:34px;line-height:1.55;padding:6px 4px;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-family:inherit}
+textarea.row-input:focus{outline:none}
+textarea.divider-input{font-family:var(--font-mono);font-size:12px}
+.studio .wb-grid{grid-template-columns:clamp(238px,19vw,286px) minmax(0,1fr) clamp(338px,29vw,408px)}
+.studio .wb-col{height:100%;min-height:0;overflow-y:auto;border-right:1px solid var(--line);border-bottom:0}
+.studio .lib-col{display:flex;flex-direction:column}
+.studio .editor-col{display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
+.studio .pipe-col{display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px;padding-top:14px;border-right:0;border-top:0;grid-column:auto}
+.studio .editor-col .clause-list{flex:1;min-height:0;overflow-y:auto}
+.studio .pipe-panels>.tab-panel{flex:1;min-height:0;overflow-y:auto}
