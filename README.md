@@ -35,7 +35,7 @@ Prompt Forge 是一个本地优先的提示词工作台。它不提供聊天框�
 测试：为增量同步补充断网与冲突用例;
 ```
 
-每条语句独立换行、半角分号收口；完整结果 = 系统提示词 + 空行 + 逐行指令。
+每条语句独立换行、半角分号收口；完整结果 = 系统提示词 + 空行 + 逐行指令。从 **v1.0.0** 起，子句数量不再设上限，并支持拖动排序、多选删除、快捷添加语句与可填写内容的分界线。
 
 ## 📦 两个版本
 
@@ -43,21 +43,27 @@ Prompt Forge 是一个本地优先的提示词工作台。它不提供聊天框�
 | --- | --- | --- |
 | **桌面版（推荐）** | [Releases](https://github.com/zherunh/Prompttools/releases/latest) · `src-tauri/` | 完整工作台 + AI 不改结构优化 + GitHub 开源架构参考 + WebDAV 增量同步 + 根目录 `user/` 备份 + 一键清除本地数据 |
 | **网页版** | [`web/index.html`](web/index.html) | 纯静态基础工作台：动词库、装配台、输出、JSON 存档、系统提示词设置、本地自动保存、清除本地数据；**不含 AI / WebDAV / GitHub** |
-| **官网** | [`website/index.html`](website/index.html) | 产品介绍、格式契约、两套皮肤与下载入口 |
+| **官网** | [`website/index.html`](website/index.html) | 产品介绍、格式契约、界面特性与下载入口 |
 
 ## 🚀 核心功能
 
 - **分号句式，自动收口**：`动作动词：补充内容;`，每条语句独立换行，全角/半角标点自动校准。
+- **不限条数**：移除了 24 条子句上限，长篇提示词也能一次装配。
+- **拖动排序**：拖动任意子句或分界线左侧的手柄，即可移到列表中的任意位置；上移/下移按钮仍然保留。
+- **多选删除**：勾选一条或多条语句后可批量删除，顶部「全选」一键选中全部；取消选择不影响已有内容。
+- **快捷添加语句**：装配台提供快捷添加栏，输入 `动词：内容` 回车即可新增；支持一次粘贴多行，遇到新动词会自动登记到自定义动词库；也能用 `分界线：小节标题` 或 `---` 快速插入分界线。
+- **分界线**：提供「分界线」按钮插入，可在分界线上填写内容（可选）；输出为 `── 标题 ──`，空分界线输出为 `────────`，AI 优化时保持其位置不变。
+- **固定高度结果区**：`COMPOSED RESULT` 采用固定高度，内容超出时在卡片内部滚动，不再把右侧流水线撑长。
 - **动作动词库**：内置更新、修复、新增、功能、优化、测试、发布等 19 个预设动词，支持分类筛选、搜索与固定置顶。
 - **自定义快捷动词**：最多 12 个，可选图标；展开表单在窄屏下不溢出。
-- **系统提示词**：在设置页自定义，随结果一起复制，也可只复制句式；每个存档独立记忆。
+- **系统提示词**：在设置页自定义，随结果一起复制，也可只复制句式；每个存档独立记忆，新建草稿、载入示例或导入存档都不会把自定义内容重置为默认值。
 - **JSON 存档**：保存、加载、删除、导入/导出单个或全部存档；网页版本地保存，桌面版额外备份到根目录 `user/`。
-- **AI 优化提示词（桌面版）**：接入任意 OpenAI 兼容接口，只改内容不改结构；返回后逐项校验，失败保留原稿，可撤销。
+- **AI 优化提示词（桌面版）**：接入任意 OpenAI 兼容接口，只改内容不改结构；分界线位置保持不变；返回后逐项校验，失败保留原稿，可撤销。
 - **GitHub 架构参考（桌面版）**：按技术栈自动检索相关开源仓库，读取 README 摘要作为 AI 优化上下文（最多 3 个）。
 - **WebDAV 增量同步（桌面版）**：`PROPFIND` 比对 ETag，只上传/下载变化文件；墓碑删除、`If-Match` 冲突合并、可开关自动同步与手动同步。
 - **根目录 `user/` 备份（桌面版）**：保存存档或导出 JSON 时同步写入 `user/<id>.json`，可在存档页刷新、查看与一键恢复。
 - **清除本地所有数据**：设置 → 系统提示词 → 本地数据 → 清除；桌面版会同时清空 `user/` 下的 JSON 备份。
-- **两套 UI**：简约（MIUI 式清爽）与新拟态（Neumorphism）一键切换，适配桌面与窄屏。
+- **统一简约界面**：MIUI 式清爽风格，去除新拟态主题；设置页右侧滚动条改为细滚动条。
 - **Tauri 安全网络代理（桌面版）**：前端跨域请求经 Rust `proxy_request` 转发，避免 WebView CORS 限制。
 
 ## 🧱 技术栈与架构
@@ -66,7 +72,7 @@ Prompt Forge 是一个本地优先的提示词工作台。它不提供聊天框�
 Prompttools/
 ├─ src/                    # 前端源码
 │  ├─ shell.html           # 页面骨架；@web:remove 标记裁剪网页版高级面板
-│  ├─ styles.css           # 简约 / 新拟态双主题 + v0.2 UI 修复
+│  ├─ styles.css           # 统一简约界面 + 工作台交互样式
 │  ├─ app.js               # 桌面版完整逻辑（AI / GitHub / WebDAV / user 备份）
 │  ├─ app.web.js           # 网页版基础工作台逻辑（由桌面版裁剪派生）
 │  ├─ desktop-bridge.js    # 把 window.fetch 桥接到 Tauri invoke('proxy_request')
@@ -110,22 +116,22 @@ Prompttools/
 
 ## 🖼 界面预览
 
-| 简约风 · 工作台 | 新拟态 · 工作台 |
+| 桌面版 · 工作台 | 网页版 · 工作台 |
 | --- | --- |
-| ![简约工作台](shots/web-tool-1440.png) | ![新拟态工作台](shots/web-tool-neu-1440.png) |
+| ![桌面版工作台](shots/desktop-v1.png) | ![网页版工作台](shots/web-v1.png) |
 
 | 设置页 · 系统提示词 / 本地数据 | 官网 |
 | --- | --- |
-| ![设置页](shots/web-settings-1440.png) | ![官网](shots/website-full.png) |
+| ![设置页](shots/web-settings-v1.png) | ![官网](shots/website-full.png) |
 
-> 截图会在每次 UI 调整后更新。
+> 截图在 v1.0.0 调整后更新。
 
 ## 📥 下载与安装
 
 前往 [GitHub Releases](https://github.com/zherunh/Prompttools/releases/latest) 下载最新 Windows 安装包：
 
 ```text
-PromptTools_0.2.0_x64-setup.exe
+PromptTools_1.0.0_x64-setup.exe
 ```
 
 - 平台：Windows 10/11 x64，WebView2（Windows 11 自带，Windows 10 安装器会提示安装）。
@@ -160,19 +166,26 @@ npx @tauri-apps/cli@latest dev
 
 ```bash
 npx @tauri-apps/cli@latest build --bundles nsis
-# 产物：src-tauri/target/release/bundle/nsis/PromptTools_0.2.0_x64-setup.exe
+# 产物：src-tauri/target/release/bundle/nsis/PromptTools_1.0.0_x64-setup.exe
 ```
 
 ### 4. 发布新版本
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 推送 tag 后，GitHub Actions（`.github/workflows/release.yml`）会自动在 `windows-latest` 上构建 NSIS 安装包并创建 GitHub Release、上传安装包资产。
 
 ## 📐 数据与格式
+
+### 子句与分界线
+
+- 子句存储为 `{id, verb, content}`，输出为 `动词：内容;`。
+- 分界线存储为 `{id, type:'divider', content}`；`content` 可留空。
+- 导出时子句为 `{verb, content}`，分界线为 `{type:'divider', content}`；导入旧版本存档时自动兼容。
+- 分界线的输出格式为：有内容时 `── 标题 ──`，无内容时 `────────`；不计入「有效子句」与「待补充」统计。
 
 ### 存档 JSON
 
@@ -184,7 +197,8 @@ git push origin v0.2.0
 
 1. 动词与内容结构完整；
 2. 每条语句符合 `动词：内容;` 格式；
-3. 校验失败不覆盖原稿；应用前自动备份旧稿，可一键撤销。
+3. 校验失败不覆盖原稿；应用前自动备份旧稿，可一键撤销；
+4. 分界线与自定义系统提示词在优化过程中保持各自位置和内容。
 
 ### WebDAV 同步策略（桌面版）
 

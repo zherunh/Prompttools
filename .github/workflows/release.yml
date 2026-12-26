@@ -33,12 +33,13 @@ jobs:
           releaseBody: |
             ## 提示词制造机 Prompt Forge ${{ github.ref_name }}
 
-            - Rust + Tauri 2 桌面版（Windows x64，NSIS 安装包）
-            - 修复动词卡片简介溢出与自定义快捷动词展开溢出
-            - 新增「功能」快捷动词、每条快捷语句独立换行
-            - 新增一键清除本地所有数据（含 user/ 备份记录）
-            - 桌面端备份记录写入根目录 `user/`
-            - 网页版仅保留基础工作台（无 AI / WebDAV / GitHub）
+            - Rust + Tauri 2 桌面版（Windows x64，NSIS 安装包）与纯静态网页版基础工作台
+            - 去除 24 条子句上限；支持拖动任务条调整位置、多选删除与全选
+            - 新增快捷添加语句（支持多行粘贴）与可填写内容的分界线
+            - COMPOSED RESULT 固定高度，内容超出时卡片内部滚动
+            - 修复新建草稿后自定义系统提示词被重置为默认值的问题
+            - 去除新拟态 UI，统一为简约风；设置页滚动条改为细滚动条
+            - 版本号更新至 1.0.0
 
             下载下方 `PromptTools_*_x64-setup.exe` 安装即可。
           releaseDraft: false

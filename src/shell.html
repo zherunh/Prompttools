@@ -9,10 +9,6 @@
     
     <div class="top-actions">
       <button type="button" class="sync-pill is-off" id="syncPill" title="查看保存与同步状态"><span data-icon="cloud" data-size="17"></span><span id="syncPillText">本机已保存</span></button>
-      <div class="theme-switch" role="group" aria-label="界面风格">
-        <button type="button" class="theme-opt" data-theme-set="miui" aria-pressed="true" title="简约 · MIUI 式清爽"><span data-icon="sun" data-size="15"></span><span>简约</span></button>
-        <button type="button" class="theme-opt" data-theme-set="neu" aria-pressed="false" title="新拟态 · 柔和浮雕"><span data-icon="moon" data-size="15"></span><span>新拟态</span></button>
-      </div>
       <button type="button" class="icon-btn" id="openSettings" aria-label="打开设置" title="设置"><span data-icon="gear" data-size="20"></span></button>
     </div>
   </div>
@@ -89,8 +85,27 @@
             <button type="button" class="text-btn" id="sysEditInSettings">在设置中编辑</button>
           </div>
           <div class="clause-head">
-            <div><span class="label"><span data-icon="list-checks" data-size="16"></span>动作子句</span><span class="label-hint" id="clauseHint"></span></div>
-            <button type="button" class="btn btn-outline btn-sm" id="addClauseBtn"><span data-icon="plus" data-size="15"></span>添加子句</button>
+            <div class="clause-head-left">
+              <label class="select-all-wrap" title="全选 / 取消全选"><input type="checkbox" id="selectAllClauses"><span>全选</span></label>
+              <span class="label"><span data-icon="list-checks" data-size="16"></span>动作子句</span>
+              <span class="label-hint" id="clauseHint"></span>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="btn btn-quiet btn-sm" id="addDividerBtn" title="插入一条分界线，可在分界线上填写内容"><span data-icon="list" data-size="15"></span>分界线</button>
+              <button type="button" class="btn btn-outline btn-sm" id="addClauseBtn"><span data-icon="plus" data-size="15"></span>添加子句</button>
+            </div>
+          </div>
+          <div class="quick-add-bar">
+            <span data-icon="lightning" data-size="15"></span>
+            <label class="sr-only" for="quickAddInput">快捷添加语句</label>
+            <textarea id="quickAddInput" rows="1" placeholder="快捷添加：输入「动词：内容」回车；支持粘贴多行，或「分界线：小节标题」" autocomplete="off" spellcheck="false"></textarea>
+            <button type="button" class="btn btn-primary btn-sm" id="quickAddBtn">快捷添加</button>
+          </div>
+          <div class="bulk-bar" id="bulkBar" hidden>
+            <span class="bulk-count" id="bulkCount">已选 0 条</span>
+            <span class="bulk-spacer"></span>
+            <button type="button" class="btn btn-danger-soft btn-sm" id="bulkDeleteBtn"><span data-icon="trash" data-size="14"></span>删除所选</button>
+            <button type="button" class="btn btn-quiet btn-sm" id="bulkCancelBtn">取消选择</button>
           </div>
           <div class="clause-list" id="clauseList" aria-label="动作子句列表"></div>
           <div class="format-meter" aria-label="句式规则">
@@ -256,7 +271,7 @@
             <span class="label"><span data-icon="hard-drives" data-size="16"></span>本地数据</span>
             <span class="dz-tag">DANGER ZONE</span>
           </div>
-          <p>清除此应用在本机保存的所有草稿、存档、自定义动词、界面主题与设置，并恢复为初始状态。<!-- @web:remove -->桌面版会同时清空根目录 <code>user/</code> 下的备份记录。<!-- /web:remove -->此操作不可撤销。</p>
+          <p>清除此应用在本机保存的所有草稿、存档、自定义动词与设置，并恢复为初始状态。<!-- @web:remove -->桌面版会同时清空根目录 <code>user/</code> 下的备份记录。<!-- /web:remove -->此操作不可撤销。</p>
           <button type="button" class="btn btn-danger-soft btn-sm" id="clearLocalDataBtn"><span data-icon="broom" data-size="15"></span>清除本地所有数据</button>
           <div class="danger-confirm" id="clearConfirm" hidden>
             <span>确定要清除所有本地数据吗？</span>

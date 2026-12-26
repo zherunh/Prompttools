@@ -7,7 +7,6 @@
 
 const LS_KEY = 'promptforge.state.v1';
 const DEFAULT_SYSTEM = '你是一名严谨的产品工程师。只输出可执行的改动要求，每条都必须能验收；不要解释，不要扩写未被要求的范围，优先保证现有功能不回退。';
-const MAX_BLOCKS = 24;
 const MAX_PINNED = 8;
 
 const PRESET_VERBS = [
@@ -55,10 +54,25 @@ function sanitizeContent(v) {
   s = s.replace(/[：:]\s*/g, '，').replace(/[；;]\s*/g, '，').replace(/，\s*，/g, '，').replace(/\s+/g, ' ').trim();
   return s;
 }
+function sanitizeDividerContent(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+function isDivider(b) { return !!(b && b.type === 'divider'); }
+function normalizeBlock(b) {
+  if (!b || typeof b !== 'object') return null;
+  if (b.type === 'divider') {
+    return {id:String(b.id || uid()), type:'divider', content:sanitizeDividerContent(b.content)};
+  }
+  return {
+    id:String(b.id || uid()),
+    verb:sanitizeVerbName(b.verb) || '新增',
+    content:String(b.content != null ? b.content : '')
+  };
+}
 function makePayloadFromDoc(doc) {
   return {
     systemPrompt: String(doc.systemPrompt || '').trim(),
-    blocks: (doc.blocks || []).map(b => ({verb:sanitizeVerbName(b.verb), content:sanitizeContent(b.content)})).filter(b => b.verb && b.content)
+    blocks: (doc.blocks || []).filter(b => b && !isDivider(b)).map(b => ({verb:sanitizeVerbName(b.verb), content:sanitizeContent(b.content)})).filter(b => b.verb && b.content)
   };
 }
 function formatBytes(n) {
@@ -113,16 +127,12 @@ function defaultState() {
 }
 function normalizeArchive(a) {
   if (!a || typeof a !== 'object') return null;
-  const blocks = Array.isArray(a.blocks) ? a.blocks.slice(0, MAX_BLOCKS).map(b => ({
-    id: String(b && b.id ? b.id : uid()),
-    verb: sanitizeVerbName(b && b.verb) || '新增',
-    content: String(b && b.content != null ? b.content : '')
-  })) : [];
+  const blocks = Array.isArray(a.blocks) ? a.blocks.map(normalizeBlock).filter(Boolean) : [];
   const id = String(a.id || uid()).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || uid();
   const title = String(a.title || a.name || '未命名提示词').trim().slice(0, 60) || '未命名提示词';
   return {
     schema: 'promptforge.archive.v1', id, name:String(a.name || title).trim().slice(0, 60) || title, title,
-    systemPrompt: String(a.systemPrompt || '').slice(0, 1200), blocks,
+    systemPrompt: (typeof a.systemPrompt === 'string' ? a.systemPrompt : DEFAULT_SYSTEM).slice(0, 1200), blocks,
     updatedAt: Number(a.updatedAt) || Date.now(), rev: Math.max(1, Number(a.rev) || 1), deleted: !!a.deleted
   };
 }
@@ -130,15 +140,13 @@ function loadState() {
   const d = defaultState();
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { raw = null; }
-  if (!raw || typeof raw === 'object') return d;
+  if (!raw || typeof raw !== 'object') return d;
   try {
     if (raw.doc && typeof raw.doc === 'object') {
       d.doc.title = String(raw.doc.title || d.doc.title).slice(0, 60) || d.doc.title;
       d.doc.systemPrompt = typeof raw.doc.systemPrompt === 'string' ? raw.doc.systemPrompt.slice(0, 1200) : d.doc.systemPrompt;
       if (Array.isArray(raw.doc.blocks)) {
-        d.doc.blocks = raw.doc.blocks.slice(0, MAX_BLOCKS).map(b => ({
-          id: String(b && b.id ? b.id : uid()), verb: sanitizeVerbName(b && b.verb) || '新增', content: String(b && b.content != null ? b.content : '')
-        }));
+        d.doc.blocks = raw.doc.blocks.map(normalizeBlock).filter(Boolean);
       }
       d.doc.updatedAt = Number(raw.doc.updatedAt) || Date.now();
     }
@@ -153,13 +161,13 @@ function loadState() {
     }
     const allNames = new Set([...PRESET_VERBS, ...d.customVerbs].map(v => v.verb));
     if (Array.isArray(raw.pinned)) d.pinned = [...new Set(raw.pinned.map(String).filter(v => allNames.has(v)))].slice(0, MAX_PINNED);
-    if (raw.settings && (raw.settings.theme === 'neu' || raw.settings.theme === 'miui')) d.settings.theme = raw.settings.theme;
   } catch (e) { console.warn('state merge failed', e); }
   return d;
 }
 
 let state = defaultState();
 let ui = {tab:'output', verbGroup:'全部', verbSearch:'', settingsTab:'prompt', modalOpen:false, lastFocus:null};
+let selectedBlockIds = new Set();
 let draftTimer = null;
 
 function saveState() {
@@ -176,8 +184,17 @@ function isPinned(verb) { return state.pinned.includes(verb); }
 
 /* ── derived doc values ────────────────────────────────────── */
 function formatBody() {
-  const p = makePayloadFromDoc(state.doc);
-  return p.blocks.map(b => `${b.verb}：${b.content};`).join('\n');
+  const lines = [];
+  for (const b of (state.doc.blocks || [])) {
+    if (isDivider(b)) {
+      const t = sanitizeDividerContent(b.content);
+      lines.push(t ? `── ${t} ──` : '────────');
+      continue;
+    }
+    const verb = sanitizeVerbName(b.verb), content = sanitizeContent(b.content);
+    if (verb && content) lines.push(`${verb}：${content};`);
+  }
+  return lines.join('\n');
 }
 function composeFull() {
   const sys = String(state.doc.systemPrompt || '').trim();
@@ -186,7 +203,7 @@ function composeFull() {
   return sys || body;
 }
 function invalidCount() {
-  return state.doc.blocks.filter(b => !sanitizeVerbName(b.verb) || !sanitizeContent(b.content)).length;
+  return state.doc.blocks.filter(b => !isDivider(b) && (!sanitizeVerbName(b.verb) || !sanitizeContent(b.content))).length;
 }
 function validCount() { return makePayloadFromDoc(state.doc).blocks.length; }
 function activeArchives() { return state.archives.filter(a => a.deleted !== true); }
@@ -232,20 +249,9 @@ function flashButton(btn) {
 
 /* ── theme ─────────────────────────────────────────────────── */
 function applyTheme(theme, doPersist = true) {
-  const t = theme === 'neu' ? 'neu' : 'miui';
-  const changed = state.settings.theme !== t;
-  state.settings.theme = t;
-  document.documentElement.setAttribute('data-theme', t);
-  $$('.theme-opt').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet === t ? 'true' : 'false'));
-  $('#surfaceMiui')?.classList.toggle('is-current', t === 'miui');
-  $('#surfaceNeu')?.classList.toggle('is-current', t === 'neu');
-  if ($('#skinMiuiState')) $('#skinMiuiState').textContent = t === 'miui' ? '当前使用' : '可切换';
-  if ($('#skinNeuState')) $('#skinNeuState').textContent = t === 'neu' ? '当前使用' : '可切换';
-  $$('.surface-card [data-theme-set]').forEach(b => {
-    const target = b.dataset.themeSet;
-    b.textContent = target === t ? '当前已启用' : (target === 'miui' ? '切到简约' : '切到新拟态');
-  });
-  if (doPersist) { saveState(); if (changed) toast(t === 'neu' ? '已切换到新拟态风格' : '已切换到简约风格'); }
+  state.settings.theme = 'miui';
+  document.documentElement.setAttribute('data-theme', 'miui');
+  if (doPersist) saveState();
 }
 
 /* ── rendering: verbs / pinned ─────────────────────────────── */
@@ -304,15 +310,31 @@ function blockOptionsHTML(selected) {
   return all.map(v => `<option value="${esc(v.verb)}" ${v.verb === selected ? 'selected' : ''}>${esc(v.verb)}</option>`).join('');
 }
 function blockRowHTML(b, i, mode) {
+  const divider = isDivider(b);
   const has = !!String(b.content || '').trim();
+  const selected = selectedBlockIds.has(b.id);
+  const dragGrip = `<span class="row-grip" data-drag-handle="1" draggable="true" title="拖动调整位置" aria-label="拖动调整第 ${i + 1} 条的位置" role="button" tabindex="-1">${icon('dots-three', 15)}</span>`;
+  const check = `<label class="row-check" title="选择第 ${i + 1} 条"><input type="checkbox" data-role="select" aria-label="选择第 ${i + 1} 条" ${selected ? 'checked' : ''}></label>`;
   const tools = [];
   if (mode === 'studio') {
     tools.push(`<button type="button" class="icon-btn sm" data-action="up" aria-label="上移第 ${i + 1} 条" title="上移" ${i === 0 ? 'disabled' : ''}>${icon('arrow-up', 15)}</button>`);
     tools.push(`<button type="button" class="icon-btn sm" data-action="down" aria-label="下移第 ${i + 1} 条" title="下移" ${i === state.doc.blocks.length - 1 ? 'disabled' : ''}>${icon('arrow-down', 15)}</button>`);
   }
-  tools.push(`<button type="button" class="icon-btn sm danger" data-action="remove" aria-label="删除第 ${i + 1} 条" title="删除子句">${icon('trash', 15)}</button>`);
-  return `<div class="clause-row" data-block-id="${esc(b.id)}">
+  tools.push(`<button type="button" class="icon-btn sm danger" data-action="remove" aria-label="删除第 ${i + 1} 条" title="${divider ? '删除分界线' : '删除子句'}">${icon('trash', 15)}</button>`);
+  if (divider) {
+    return `<div class="clause-row is-divider${selected ? ' is-selected' : ''}" data-block-id="${esc(b.id)}" data-divider="1">
+      <span class="row-idx" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
+      ${dragGrip}
+      ${check}
+      <span class="divider-tag">${icon('list', 14)}分界线</span>
+      <input class="row-input divider-input ${has ? '' : 'is-empty'}" data-role="divider-content" value="${esc(b.content || '')}" placeholder="在分界线上填写内容（可选，如：验收标准）" aria-label="第 ${i + 1} 条分界线内容" autocomplete="off" spellcheck="false">
+      <span class="row-tools">${tools.join('')}</span>
+    </div>`;
+  }
+  return `<div class="clause-row${selected ? ' is-selected' : ''}" data-block-id="${esc(b.id)}">
     <span class="row-idx" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
+    ${dragGrip}
+    ${check}
     <span class="verb-select-wrap"><select class="verb-select" data-role="verb" aria-label="第 ${i + 1} 条的动作动词">${blockOptionsHTML(b.verb)}</select><span class="sel-arrow">${icon('caret-down', 12)}</span></span>
     <input class="row-input ${has ? '' : 'is-empty'}" data-role="content" value="${esc(b.content || '')}" placeholder="补充「${esc(b.verb)}」要执行的具体内容" aria-label="第 ${i + 1} 条补充内容" autocomplete="off" spellcheck="false">
     <span class="row-tools">${tools.join('')}</span>
@@ -325,8 +347,97 @@ function renderHeroBlocks() {
 }
 function renderClauseList() {
   const wrap = $('#clauseList'); if (!wrap) return;
-  const empty = `<div class="clause-empty"><b>还没有子句</b>从左侧动词库点一个动词，或点“添加子句”开始。</div>`;
+  const validIds = new Set(state.doc.blocks.map(b => b.id));
+  [...selectedBlockIds].forEach(id => { if (!validIds.has(id)) selectedBlockIds.delete(id); });
+  const empty = `<div class="clause-empty"><b>还没有子句</b>从左侧动词库点一个动词、用上方快捷添加，或点“添加子句”开始。</div>`;
   wrap.innerHTML = state.doc.blocks.length ? state.doc.blocks.map((b, i) => blockRowHTML(b, i, 'studio')).join('') : empty;
+  renderSelectionBar();
+}
+function renderSelectionBar() {
+  const ids = state.doc.blocks.filter(b => selectedBlockIds.has(b.id)).map(b => b.id);
+  if (ids.length !== selectedBlockIds.size) selectedBlockIds = new Set(ids);
+  $$('.clause-row').forEach(row => {
+    const on = selectedBlockIds.has(row.dataset.blockId);
+    row.classList.toggle('is-selected', on);
+    const cb = row.querySelector('[data-role="select"]');
+    if (cb) cb.checked = on;
+  });
+  const bar = $('#bulkBar'); if (bar) bar.hidden = ids.length === 0;
+  const count = $('#bulkCount'); if (count) count.textContent = `已选 ${ids.length} 条`;
+  const all = $('#selectAllClauses');
+  if (all) {
+    all.checked = state.doc.blocks.length > 0 && ids.length === state.doc.blocks.length;
+    all.indeterminate = ids.length > 0 && ids.length < state.doc.blocks.length;
+  }
+}
+function clearBlockSelection() {
+  selectedBlockIds = new Set();
+  renderSelectionBar();
+}
+function toggleBlockSelection(id, checked) {
+  if (checked) selectedBlockIds.add(id); else selectedBlockIds.delete(id);
+  renderSelectionBar();
+}
+function deleteSelectedBlocks() {
+  const ids = state.doc.blocks.filter(b => selectedBlockIds.has(b.id)).map(b => b.id);
+  if (!ids.length) { toast('先勾选要删除的语句', 'error'); return; }
+  state.doc.blocks = state.doc.blocks.filter(b => !selectedBlockIds.has(b.id));
+  selectedBlockIds = new Set();
+  renderHeroBlocks(); renderClauseList(); onDocEdited();
+  toast(`已删除所选 ${ids.length} 条`);
+}
+function setAllBlocksSelected(checked) {
+  selectedBlockIds = new Set(checked ? state.doc.blocks.map(b => b.id) : []);
+  renderSelectionBar();
+}
+function moveBlock(dragId, targetId, after) {
+  if (!dragId || dragId === targetId) return;
+  const from = state.doc.blocks.findIndex(b => b.id === dragId); if (from < 0) return;
+  const item = state.doc.blocks.splice(from, 1)[0];
+  const ti = state.doc.blocks.findIndex(b => b.id === targetId);
+  if (ti < 0) state.doc.blocks.push(item);
+  else state.doc.blocks.splice(after ? ti + 1 : ti, 0, item);
+  renderHeroBlocks(); renderClauseList(); onDocEdited();
+  toast('已拖动调整位置');
+}
+function parseQuickLine(line, fallbackVerb) {
+  let raw = String(line || '').trim();
+  if (!raw) return null;
+  raw = raw.replace(/^[-*•]\s+/, '').replace(/^\d+\s*[.、)]\s*/, '').trim();
+  if (/^(?:-{3,}|—{3,}|─{2,})$/.test(raw.replace(/\s+/g, ''))) return {type:'divider', content:''};
+  let m = raw.match(/^(?:分界线|分隔线|分隔)\s*[:：]\s*(.*)$/);
+  if (m) return {type:'divider', content:sanitizeDividerContent(m[1].replace(/[;；]$/, ''))};
+  m = raw.match(/^([^\s：:;；]{1,6})\s*[：:]\s*(.+)$/);
+  let verb, content;
+  if (m) { verb = sanitizeVerbName(m[1]); content = sanitizeContent(m[2]); }
+  else { verb = sanitizeVerbName(fallbackVerb) || '新增'; content = sanitizeContent(raw); }
+  if (!verb || !content) return null;
+  return {type:'clause', verb, content};
+}
+function quickAddStatements(raw) {
+  const lines = String(raw || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (!lines.length) { toast('先输入要添加的语句，例如「修复：登录状态丢失」', 'error'); return 0; }
+  const fallback = state.pinned[0] || '新增';
+  let added = 0, dividers = 0, newVerbs = 0;
+  for (const line of lines) {
+    const p = parseQuickLine(line, fallback); if (!p) continue;
+    if (p.type === 'divider') {
+      state.doc.blocks.push({id:uid(), type:'divider', content:p.content || ''});
+      dividers++; added++; continue;
+    }
+    if (!allVerbs().some(v => v.verb === p.verb)) {
+      state.customVerbs.push({verb:p.verb, icon:'magic-wand', group:'自定义', desc:'快捷添加的动词'});
+      newVerbs++;
+    }
+    state.doc.blocks.push({id:uid(), verb:p.verb, content:p.content});
+    added++;
+  }
+  if (!added) { toast('没有识别到可添加的语句；格式示例：修复：登录状态丢失', 'error'); return 0; }
+  if (newVerbs) { renderVerbLibrary(); renderPinned(); }
+  renderHeroBlocks(); renderClauseList(); onDocEdited();
+  const input = $('#quickAddInput'); if (input) { input.value = ''; input.focus(); }
+  toast(`已快捷添加 ${added} 条语句${dividers ? `（含 ${dividers} 条分界线）` : ''}`);
+  return added;
 }
 
 /* ── output & validation ───────────────────────────────────── */
@@ -344,6 +455,16 @@ function renderFormatChecklist() {
 function syncRows(source = null) {
   state.doc.blocks.forEach(b => {
     $$(`.clause-row[data-block-id="${b.id}"]`).forEach(row => {
+      const idx = state.doc.blocks.findIndex(x => x.id === b.id);
+      if (isDivider(b)) {
+        const input = row.querySelector('[data-role="divider-content"]');
+        if (input && input !== source && document.activeElement !== input) {
+          input.value = b.content || '';
+          input.classList.toggle('is-empty', !String(b.content || '').trim());
+        }
+        if (input) input.setAttribute('aria-label', `第 ${idx + 1} 条分界线内容`);
+        return;
+      }
       const input = row.querySelector('[data-role="content"]');
       if (input && input !== source && document.activeElement !== input) {
         input.value = b.content || '';
@@ -351,7 +472,6 @@ function syncRows(source = null) {
       }
       const sel = row.querySelector('[data-role="verb"]');
       if (sel && sel !== source && document.activeElement !== sel) sel.value = b.verb;
-      const idx = state.doc.blocks.findIndex(x => x.id === b.id);
       if (input) input.placeholder = `补充「${b.verb}」要执行的具体内容`;
       if (input) input.setAttribute('aria-label', `第 ${idx + 1} 条补充内容`);
       if (sel) sel.setAttribute('aria-label', `第 ${idx + 1} 条的动作动词`);
@@ -378,9 +498,11 @@ function updateOutputs(source = null) {
   $('#statBlocks').textContent = valid;
   $('#statChars').textContent = body.length;
   $('#statSystem').textContent = sys.length;
-  $('#clauseCount').textContent = `${state.doc.blocks.length} 条子句`;
-  $('#pipeCount').textContent = invalid ? `${valid} 条就绪` : `${valid} 条就绪`;
-  $('#clauseHint').textContent = state.doc.blocks.length === 0 ? '点右侧“添加子句”开始' : (invalid ? `还有 ${invalid} 条待补充` : '全部就绪');
+  const clauseTotal = state.doc.blocks.filter(b => !isDivider(b)).length;
+  const dividerTotal = state.doc.blocks.filter(isDivider).length;
+  $('#clauseCount').textContent = dividerTotal ? `${clauseTotal} 条子句 · ${dividerTotal} 条分界线` : `${clauseTotal} 条子句`;
+  $('#pipeCount').textContent = `${valid} 条就绪`;
+  $('#clauseHint').textContent = state.doc.blocks.length === 0 ? '点右侧“添加子句”或快捷添加开始' : (invalid ? `还有 ${invalid} 条待补充` : '全部就绪');
   const heroValid = $('#heroValid');
   if (heroValid) {
     heroValid.classList.toggle('is-warn', invalid > 0 || valid === 0);
@@ -423,7 +545,6 @@ function onDocEdited() {
   scheduleAutoSync();
 }
 function addBlock(verb, content = '', origin = 'studio', afterId = null) {
-  if (state.doc.blocks.length >= MAX_BLOCKS) { toast(`单份文档最多 ${MAX_BLOCKS} 条子句`, 'error'); return null; }
   const v = sanitizeVerbName(verb) || '新增';
   const b = {id:uid(), verb:v, content:String(content || '')};
   if (afterId) {
@@ -436,25 +557,42 @@ function addBlock(verb, content = '', origin = 'studio', afterId = null) {
   if (input) { input.focus(); input.select?.(); }
   return b;
 }
+function addDivider(afterId = null) {
+  const b = {id:uid(), type:'divider', content:''};
+  if (afterId) {
+    const i = state.doc.blocks.findIndex(x => x.id === afterId);
+    if (i >= 0) state.doc.blocks.splice(i + 1, 0, b); else state.doc.blocks.push(b);
+  } else state.doc.blocks.push(b);
+  renderHeroBlocks(); renderClauseList(); onDocEdited();
+  const input = $(`#clauseList .clause-row[data-block-id="${b.id}"] [data-role="divider-content"]`);
+  if (input) { input.focus(); input.scrollIntoView({block:'nearest'}); }
+  toast('已添加分界线，可在分界线上填写内容');
+  return b;
+}
 function handleBlockAction(kind, id) {
   const i = state.doc.blocks.findIndex(b => b.id === id); if (i < 0) return;
   if (kind === 'remove') {
+    selectedBlockIds.delete(id);
     state.doc.blocks.splice(i, 1); renderHeroBlocks(); renderClauseList(); onDocEdited();
-    toast('已删除子句');
+    toast('已删除语句');
   } else if (kind === 'up' && i > 0) {
     [state.doc.blocks[i - 1], state.doc.blocks[i]] = [state.doc.blocks[i], state.doc.blocks[i - 1]];
     renderHeroBlocks(); renderClauseList(); onDocEdited();
-    const input = $(`.clause-row[data-block-id="${id}"] [data-role="content"]`, $('#clauseList')); input?.focus();
+    const input = $(`.clause-row[data-block-id="${id}"] .row-input`, $('#clauseList')); input?.focus();
   } else if (kind === 'down' && i < state.doc.blocks.length - 1) {
     [state.doc.blocks[i + 1], state.doc.blocks[i]] = [state.doc.blocks[i], state.doc.blocks[i + 1]];
     renderHeroBlocks(); renderClauseList(); onDocEdited();
-    const input = $(`.clause-row[data-block-id="${id}"] [data-role="content"]`, $('#clauseList')); input?.focus();
+    const input = $(`.clause-row[data-block-id="${id}"] .row-input`, $('#clauseList')); input?.focus();
   }
 }
 function handleBlockInput(e) {
   const row = e.target.closest('.clause-row'); if (!row) return;
   const b = state.doc.blocks.find(x => x.id === row.dataset.blockId); if (!b) return;
-  if (e.target.dataset.role === 'content') {
+  if (e.target.dataset.role === 'divider-content') {
+    b.content = sanitizeDividerContent(e.target.value);
+    e.target.classList.toggle('is-empty', !b.content);
+    onDocEdited();
+  } else if (e.target.dataset.role === 'content') {
     b.content = e.target.value;
     e.target.classList.toggle('is-empty', !b.content.trim());
     onDocEdited();
@@ -467,7 +605,14 @@ function handleBlockInput(e) {
 }
 function bindBlockContainer(container) {
   container.addEventListener('input', handleBlockInput);
-  container.addEventListener('change', handleBlockInput);
+  container.addEventListener('change', e => {
+    if (e.target.matches('[data-role="select"]')) {
+      const row = e.target.closest('.clause-row'); if (!row) return;
+      toggleBlockSelection(row.dataset.blockId, e.target.checked);
+      return;
+    }
+    handleBlockInput(e);
+  });
   container.addEventListener('click', e => {
     const btn = e.target.closest('[data-action]'); if (!btn) return;
     if (btn.disabled) return;
@@ -480,6 +625,69 @@ function bindBlockContainer(container) {
     e.preventDefault();
     const row = e.target.closest('.clause-row'); if (!row) return;
     addBlock('新增', '', container.id === 'heroBlocks' ? 'hero' : 'studio', row.dataset.blockId);
+  });
+  // drag & drop sorting
+  let dragBlockId = null;
+  const clearMarkers = () => container.querySelectorAll('.drop-before,.drop-after').forEach(el => el.classList.remove('drop-before','drop-after'));
+  container.addEventListener('dragstart', e => {
+    const grip = e.target.closest('[data-drag-handle]');
+    if (!grip) { e.preventDefault(); return; }
+    const row = grip.closest('.clause-row'); if (!row) return;
+    dragBlockId = row.dataset.blockId;
+    try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragBlockId); } catch (err) {}
+    requestAnimationFrame(() => row.classList.add('is-dragging'));
+  });
+  container.addEventListener('dragover', e => {
+    if (!dragBlockId) return;
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+    const dragging = container.querySelector('.clause-row.is-dragging');
+    let row = e.target.closest ? e.target.closest('.clause-row') : null;
+    if (row === dragging) row = null;
+    clearMarkers();
+    if (row) {
+      const rect = row.getBoundingClientRect();
+      row.classList.add(e.clientY > rect.top + rect.height / 2 ? 'drop-after' : 'drop-before');
+    } else {
+      const rows = [...container.querySelectorAll('.clause-row')].filter(r => r !== dragging);
+      const last = rows[rows.length - 1];
+      if (last) last.classList.add('drop-after');
+    }
+  });
+  container.addEventListener('drop', e => {
+    if (!dragBlockId) return;
+    e.preventDefault();
+    clearMarkers();
+    const dragging = container.querySelector('.clause-row.is-dragging');
+    const row = e.target.closest ? e.target.closest('.clause-row') : null;
+    let targetRow = row;
+    if (targetRow && dragging && targetRow === dragging) {
+      const others = [...container.querySelectorAll('.clause-row')].filter(r => r !== dragging);
+      const rect = dragging.getBoundingClientRect();
+      targetRow = others.find(r => { const rr = r.getBoundingClientRect(); return e.clientY <= rr.top + rr.height / 2; }) || others[others.length - 1] || null;
+      if (targetRow) {
+        const rr = targetRow.getBoundingClientRect();
+        const after = e.clientY > rr.top + rr.height / 2;
+        const id = dragBlockId; dragBlockId = null;
+        dragging.classList.remove('is-dragging');
+        moveBlock(id, targetRow.dataset.blockId, after);
+        return;
+      }
+    }
+    const targetId = targetRow ? targetRow.dataset.blockId : null;
+    let after = false;
+    if (targetRow) {
+      const rect = targetRow.getBoundingClientRect();
+      after = e.clientY > rect.top + rect.height / 2;
+    }
+    const id = dragBlockId; dragBlockId = null;
+    dragging?.classList.remove('is-dragging');
+    if (targetId && targetId !== id) moveBlock(id, targetId, after);
+  });
+  container.addEventListener('dragend', () => {
+    dragBlockId = null;
+    clearMarkers();
+    container.querySelectorAll('.clause-row.is-dragging').forEach(r => r.classList.remove('is-dragging'));
   });
 }
 
@@ -496,6 +704,7 @@ function clearAllLocalData() {
   try {
     try { localStorage.removeItem(LS_KEY); } catch (e) {}
     state = defaultState();
+    selectedBlockIds = new Set();
     ui = {tab:'output', verbGroup:'全部', verbSearch:'', settingsTab:'prompt', modalOpen:false, lastFocus:null};
     const cf = $('#clearConfirm'); if (cf) cf.hidden = true;
     closeSettings();
@@ -510,14 +719,18 @@ function defaultDoc() {
   return {title:'发布准备 · 登录体验修复', systemPrompt:DEFAULT_SYSTEM, blocks:defaultBlocks(), updatedAt:Date.now()};
 }
 function loadDefaultExample(msg = '已填入示例：4 条子句') {
-  state.doc = defaultDoc(); state.activeArchiveId = null;
+  const keepPrompt = typeof state.doc.systemPrompt === 'string' ? state.doc.systemPrompt : DEFAULT_SYSTEM;
+  state.doc = defaultDoc(); state.doc.systemPrompt = keepPrompt; state.activeArchiveId = null;
+  selectedBlockIds = new Set();
   saveState(); renderAll(); scheduleAutoSync();
   toast(msg);
 }
 function newDraft() {
   const hadArchive = !!state.activeArchiveId;
-  state.doc = {title:'未命名提示词', systemPrompt:DEFAULT_SYSTEM, blocks:[{id:uid(), verb:'更新', content:''}], updatedAt:Date.now()};
+  const keepPrompt = typeof state.doc.systemPrompt === 'string' ? state.doc.systemPrompt : DEFAULT_SYSTEM;
+  state.doc = {title:'未命名提示词', systemPrompt:keepPrompt, blocks:[{id:uid(), verb:'更新', content:''}], updatedAt:Date.now()};
   state.activeArchiveId = null;
+  selectedBlockIds = new Set();
   saveState(); renderAll(); switchTab('output');
   const first = $('#clauseList .row-input'); if (first) { first.focus(); first.scrollIntoView({block:'center', behavior:'smooth'}); }
   toast(hadArchive ? '已新建草稿；刚才的内容仍保存在存档里' : '已新建空白草稿');
@@ -538,7 +751,8 @@ function saveArchive() {
 function loadArchive(id) {
   const a = state.archives.find(x => x.id === id && !x.deleted); if (!a) return;
   state.activeArchiveId = a.id;
-  state.doc = {title:a.title, systemPrompt:a.systemPrompt, blocks:deep(a.blocks), updatedAt:a.updatedAt};
+  selectedBlockIds = new Set();
+  state.doc = {title:a.title, systemPrompt:(typeof a.systemPrompt === 'string' ? a.systemPrompt : DEFAULT_SYSTEM), blocks:deep(a.blocks), updatedAt:a.updatedAt};
   saveState(); renderAll(); switchTab('output');
   toast(`已载入存档「${a.title}」`);
 }
@@ -550,7 +764,7 @@ function deleteArchive(id) {
   toast('已删除存档');
 }
 function exportPayloadFor(a) {
-  return {schema:'promptforge.archive.v1', id:a.id, name:a.name || a.title, title:a.title, systemPrompt:a.systemPrompt, blocks:a.blocks.map(b => ({verb:b.verb, content:b.content})), updatedAt:a.updatedAt, rev:a.rev || 1, deleted:!!a.deleted};
+  return {schema:'promptforge.archive.v1', id:a.id, name:a.name || a.title, title:a.title, systemPrompt:a.systemPrompt, blocks:a.blocks.map(b => isDivider(b) ? ({type:'divider', content:b.content || ''}) : ({verb:b.verb, content:b.content})), updatedAt:a.updatedAt, rev:a.rev || 1, deleted:!!a.deleted};
 }
 function safeFilename(title) {
   return (String(title || 'prompt').replace(/[\\/:*?"<>|]/g, '-').trim().replace(/\s+/g, '-').slice(0, 28) || 'prompt');
@@ -591,13 +805,14 @@ function importPayload(raw) {
   const imported = [];
   for (const d of docs.slice(0, 50)) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.blocks)) continue;
-    const a = normalizeArchive({id:uid(), title:d.title || d.name || '导入的提示词', name:d.name || d.title || '导入的提示词', systemPrompt:d.systemPrompt || '', blocks:d.blocks, updatedAt:Date.now(), rev:1, deleted:false});
+    const a = normalizeArchive({id:uid(), title:d.title || d.name || '导入的提示词', name:d.name || d.title || '导入的提示词', systemPrompt:typeof d.systemPrompt === 'string' ? d.systemPrompt : DEFAULT_SYSTEM, blocks:d.blocks, updatedAt:Date.now(), rev:1, deleted:false});
     if (a) imported.push(a);
   }
   if (!imported.length) throw new Error('文件里没有有效的存档（至少需要 blocks 数组）');
   state.archives.push(...imported);
   state.activeArchiveId = imported[0].id;
   state.doc = {title:imported[0].title, systemPrompt:imported[0].systemPrompt, blocks:deep(imported[0].blocks), updatedAt:Date.now()};
+  selectedBlockIds = new Set();
   saveState(); renderAll(); switchTab('output'); scheduleAutoSync();
   toast(imported.length > 1 ? `已导入 ${imported.length} 个存档，当前载入「${imported[0].title}」` : `已导入「${imported[0].title}」`);
 }
@@ -718,11 +933,6 @@ function handleCustomVerbSubmit(e) {
 
 /* ── events ────────────────────────────────────────────────── */
 function bindEvents() {
-  // theme switch (topbar + surface cards)
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-theme-set]');
-    if (b && !b.disabled) applyTheme(b.dataset.themeSet);
-  });
   $('#openSettings').addEventListener('click', () => openSettings('prompt'));
   $('#footerSettings')?.addEventListener('click', () => openSettings('prompt'));
   $('#syncPill').addEventListener('click', () => { switchTab('archive'); toast('草稿与存档自动保存在当前浏览器'); });
@@ -774,6 +984,14 @@ function bindEvents() {
   // editor
   bindBlockContainer($('#clauseList'));
   $('#addClauseBtn').addEventListener('click', () => addBlock(state.pinned[0] || '新增', '', 'studio'));
+  $('#addDividerBtn')?.addEventListener('click', () => addDivider());
+  $('#quickAddBtn')?.addEventListener('click', () => quickAddStatements($('#quickAddInput')?.value || ''));
+  $('#quickAddInput')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); quickAddStatements(e.target.value); }
+  });
+  $('#selectAllClauses')?.addEventListener('change', e => setAllBlocksSelected(e.target.checked));
+  $('#bulkDeleteBtn')?.addEventListener('click', deleteSelectedBlocks);
+  $('#bulkCancelBtn')?.addEventListener('click', clearBlockSelection);
   $('#sysPrompt')?.addEventListener('input', e => {
     state.doc.systemPrompt = e.target.value.slice(0, 1200);
     const hero = $('#heroSysInput'); if (hero && document.activeElement !== hero) hero.value = state.doc.systemPrompt;

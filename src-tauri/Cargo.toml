@@ -1,6 +1,6 @@
 [package]
 name = "prompttools"
-version = "0.2.0"
+version = "1.0.0"
 description = "Prompt Forge - verb:content; prompt workbench"
 authors = ["zherunh"]
 edition = "2021"

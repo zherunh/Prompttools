@@ -70,13 +70,13 @@ desktop_html = page(
     shell_desktop,
     bridge + "\n" + app_desktop,
     "提示词制造机 · Prompt Forge — 本地提示词工作台",
-    "提示词制造机 Prompt Forge 桌面版：用「动作动词：补充内容;」组装提示词，支持 AI 不改结构优化、GitHub 开源架构参考、WebDAV 增量同步、JSON 存档与 user/ 本地备份；Rust + Tauri 2 构建，简约 / 新拟态双皮肤。",
+    "提示词制造机 Prompt Forge 桌面版：用「动作动词：补充内容;」组装提示词，不限条数，支持拖动排序、多选删除、快捷添加、分界线、AI 不改结构优化、GitHub 开源架构参考、WebDAV 增量同步、JSON 存档与 user/ 本地备份；Rust + Tauri 2 构建，简约统一界面。",
 )
 web_html = page(
     strip_markers(shell_raw),
     app_web,
     "提示词制造机 · Prompt Forge — 纯静态提示词工作台",
-    "提示词制造机 Prompt Forge 网页版：纯静态基础工作台。用「动作动词：补充内容;」组装提示词，支持系统提示词设置、JSON 存档导入导出与本地自动保存，提供简约 / 新拟态两套皮肤。",
+    "提示词制造机 Prompt Forge 网页版：纯静态基础工作台。用「动作动词：补充内容;」组装提示词，不限条数，支持拖动排序、多选删除、快捷添加、分界线、系统提示词设置、JSON 存档导入导出与本地自动保存。",
 )
 
 for rel, html in [("desktop/index.html", desktop_html), ("web/index.html", web_html)]:
