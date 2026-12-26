@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Build and publish Tauri release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "PromptTools ${{ github.ref_name }}"
+          releaseBody: |
+            ## 提示词制造机 Prompt Forge ${{ github.ref_name }}
+
+            - Rust + Tauri 2 桌面版（Windows x64，NSIS 安装包）
+            - 修复动词卡片简介溢出与自定义快捷动词展开溢出
+            - 新增「功能」快捷动词、每条快捷语句独立换行
+            - 新增一键清除本地所有数据（含 user/ 备份记录）
+            - 桌面端备份记录写入根目录 `user/`
+            - 网页版仅保留基础工作台（无 AI / WebDAV / GitHub）
+
+            下载下方 `PromptTools_*_x64-setup.exe` 安装即可。
+          releaseDraft: false
+          prerelease: false
+          args: --bundles nsis
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PromptTools-windows-x64-nsis
+          path: src-tauri/target/release/bundle/nsis/*.exe

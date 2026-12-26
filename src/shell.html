@@ -1,0 +1,335 @@
+<header class="topbar" id="topbar">
+  <div class="wrap-wide topbar-inner">
+    <div class="brand" aria-label="提示词制造机 Prompt Forge">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="11" fill="#14201D"/><circle cx="11.6" cy="11.4" r="2.5" fill="#F3F6F3"/><circle cx="11.6" cy="21.8" r="2.5" fill="#FF7D5E"/><path d="M23.6 9.6c-2.4 0-3.8 1.5-3.8 3.6 0 2 1.3 3.2 3.2 3.2h.5c.9.3 1.5.5 1.5 1.3 0 1-.8 1.7-2.2 2.2" fill="none" stroke="#F3F6F3" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-text"><span class="brand-cn">提示词制造机</span><span class="brand-en">PROMPT FORGE</span></span>
+    </div>
+    
+    <div class="top-actions">
+      <button type="button" class="sync-pill is-off" id="syncPill" title="查看保存与同步状态"><span data-icon="cloud" data-size="17"></span><span id="syncPillText">本机已保存</span></button>
+      <div class="theme-switch" role="group" aria-label="界面风格">
+        <button type="button" class="theme-opt" data-theme-set="miui" aria-pressed="true" title="简约 · MIUI 式清爽"><span data-icon="sun" data-size="15"></span><span>简约</span></button>
+        <button type="button" class="theme-opt" data-theme-set="neu" aria-pressed="false" title="新拟态 · 柔和浮雕"><span data-icon="moon" data-size="15"></span><span>新拟态</span></button>
+      </div>
+      <button type="button" class="icon-btn" id="openSettings" aria-label="打开设置" title="设置"><span data-icon="gear" data-size="20"></span></button>
+    </div>
+  </div>
+</header>
+
+<main class="app-shell">
+<section class="studio" id="studio">
+  <div class="wrap-wide">
+    <div class="workbench" aria-label="提示词制造台">
+      <div class="wb-bar">
+        <div class="wb-doc">
+          <span data-icon="file-text" data-size="18"></span>
+          <label class="sr-only" for="docTitle">文档标题</label>
+          <input class="doc-title-input" id="docTitle" maxlength="60" autocomplete="off" spellcheck="false" value="发布准备 · 登录体验修复">
+          <span class="draft-state" id="draftState"><span class="dot" aria-hidden="true"></span>本机已自动保存</span>
+        </div>
+        <div class="wb-actions">
+          <button type="button" class="btn btn-quiet btn-sm" id="newDocBtn">新建草稿</button>
+          <button type="button" class="btn btn-outline btn-sm" id="saveArchiveBtn"><span data-icon="floppy-disk" data-size="15"></span>保存存档</button>
+          <button type="button" class="btn btn-quiet btn-sm" id="downloadJsonBtn"><span data-icon="download-simple" data-size="15"></span>导出 JSON</button>
+        </div>
+      </div>
+
+      <div class="wb-grid">
+        <!-- verb library -->
+        <aside class="wb-col lib-col" aria-label="动作动词库">
+          <span class="anchor" id="verbs"></span>
+          <div class="col-head">
+            <div><span class="kicker">VERB LIBRARY</span><h3>动作动词库</h3></div>
+            <span class="count-pill" id="verbCount">18 个</span>
+          </div>
+          <div class="search-box">
+            <span data-icon="magnifying-glass" data-size="16"></span>
+            <label class="sr-only" for="verbSearch">搜索动作动词</label>
+            <input type="search" id="verbSearch" placeholder="搜索动词，例如：修复" autocomplete="off">
+          </div>
+          <div class="filter-row" id="verbFilters" role="group" aria-label="按分类筛选动词"></div>
+          <div class="verb-grid" id="verbGrid" aria-live="polite"></div>
+
+          <div class="custom-box">
+            <button type="button" class="custom-head" id="customToggle" aria-expanded="false" aria-controls="customVerbForm">
+              <span class="sq-ico sm accent"><span data-icon="plus-circle" data-size="17"></span></span>
+              <div><b>自定义快捷动词</b><small>添加团队里的固定说法</small></div>
+              <span data-icon="caret-down" data-size="14"></span>
+            </button>
+            <form class="custom-form" id="customVerbForm" hidden>
+              <label for="customVerbName">动词名称
+                <input id="customVerbName" maxlength="6" placeholder="例如：联调" autocomplete="off" required>
+              </label>
+              <div class="icon-pick" id="customIconPick" role="group" aria-label="选择图标">
+                <span class="icon-pick-label">图标</span>
+                <button type="button" class="icon-opt is-picked" data-icon-choice="magic-wand" aria-label="魔法棒图标" aria-pressed="true"><span data-icon="magic-wand" data-size="17"></span></button>
+                <button type="button" class="icon-opt" data-icon-choice="lightning" aria-label="闪电图标" aria-pressed="false"><span data-icon="lightning" data-size="17"></span></button>
+                <button type="button" class="icon-opt" data-icon-choice="key" aria-label="钥匙图标" aria-pressed="false"><span data-icon="key" data-size="17"></span></button>
+                <button type="button" class="icon-opt" data-icon-choice="code" aria-label="代码图标" aria-pressed="false"><span data-icon="code" data-size="17"></span></button>
+                <button type="button" class="icon-opt" data-icon-choice="stack" aria-label="堆叠图标" aria-pressed="false"><span data-icon="stack" data-size="17"></span></button>
+                <button type="button" class="icon-opt" data-icon-choice="seal-check" aria-label="认证图标" aria-pressed="false"><span data-icon="seal-check" data-size="17"></span></button>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm btn-block"><span data-icon="plus" data-size="15"></span>添加并固定</button>
+            </form>
+          </div>
+          <p class="col-note"><span data-icon="push-pin" data-size="14"></span><span>点图块添加一条子句；点右上角的图钉可固定或取消固定，固定后的动词会排在动词库前面。</span></p>
+        </aside>
+
+        <!-- editor -->
+        <section class="wb-col editor-col" aria-label="提示词装配台">
+          <div class="col-head">
+            <div><span class="kicker">ASSEMBLY</span><h3>装配台</h3></div>
+            <span class="count-pill" id="clauseCount">4 条子句</span>
+          </div>
+          <div class="sys-brief">
+            <span class="label"><span data-icon="sidebar-simple" data-size="15"></span>系统提示词</span>
+            <p id="sysBriefText"></p>
+            <button type="button" class="text-btn" id="sysEditInSettings">在设置中编辑</button>
+          </div>
+          <div class="clause-head">
+            <div><span class="label"><span data-icon="list-checks" data-size="16"></span>动作子句</span><span class="label-hint" id="clauseHint"></span></div>
+            <button type="button" class="btn btn-outline btn-sm" id="addClauseBtn"><span data-icon="plus" data-size="15"></span>添加子句</button>
+          </div>
+          <div class="clause-list" id="clauseList" aria-label="动作子句列表"></div>
+          <div class="format-meter" aria-label="句式规则">
+            <div class="fm-item" data-fm="verb"><span class="fm-ico" data-icon="check-circle" data-size="15"></span><div><b>动作动词</b><small>2–4 字的明确动作</small></div></div>
+            <div class="fm-item" data-fm="body"><span class="fm-ico" data-icon="check-circle" data-size="15"></span><div><b>补充内容</b><small id="fmBodyHint">每条都已填写</small></div></div>
+            <div class="fm-item" data-fm="semi"><span class="fm-ico" data-icon="check-circle" data-size="15"></span><div><b>半角分号</b><small>自动补全，不会漏写</small></div></div>
+          </div>
+        </section>
+
+        <!-- pipeline -->
+        <aside class="wb-col pipe-col" aria-label="输出与流水线">
+          <div class="col-head">
+            <div><span class="kicker">PIPELINE</span><h3>输出与流水线</h3></div>
+            <span class="count-pill" id="pipeCount">4 条就绪</span>
+          </div>
+          <div class="pipe-tabs" role="tablist" aria-label="流水线面板">
+            <button type="button" class="pipe-tab is-active" data-tab="output" role="tab" aria-selected="true" id="tab-output" aria-controls="panel-output">输出</button>
+            <!-- @web:remove -->
+            <button type="button" class="pipe-tab" data-tab="ai" role="tab" aria-selected="false" id="tab-ai" aria-controls="panel-ai">AI 优化<span class="tab-dot" id="aiTabDot"></span></button>
+            <!-- /web:remove -->
+            <button type="button" class="pipe-tab" data-tab="archive" role="tab" aria-selected="false" id="tab-archive" aria-controls="panel-archive">存档<!-- @web:remove -->同步<!-- /web:remove --></button>
+            <!-- @web:remove -->
+            <button type="button" class="pipe-tab" data-tab="github" role="tab" aria-selected="false" id="tab-github" aria-controls="panel-github">开源参考</button>
+            <!-- /web:remove -->
+          </div>
+          <div class="pipe-panels">
+            <!-- output -->
+            <div class="tab-panel is-active" data-panel="output" id="panel-output" role="tabpanel" aria-labelledby="tab-output">
+              <div class="result-card">
+                <div class="rc-head"><span>COMPOSED RESULT</span><button type="button" class="text-btn" id="copyBodyBtn">只复制句式</button></div>
+                <div class="result-sys" id="resultSys"></div>
+                <pre class="result-body" id="outputFull"></pre>
+              </div>
+              <div class="result-stats">
+                <div class="stat-pill"><b id="statBlocks">4</b><small>有效子句</small></div>
+                <div class="stat-pill"><b id="statChars">0</b><small>句式字符</small></div>
+                <div class="stat-pill"><b id="statSystem">0</b><small>系统提示词</small></div>
+              </div>
+              <button type="button" class="btn btn-primary btn-block" id="copyFullBtn"><span data-icon="copy" data-size="16"></span>一键复制完整结果</button>
+              <div class="checklist" id="formatChecklist"></div>
+              <p class="ai-disclaimer">完整结果 = 系统提示词 + 空行 + 每行一条的指令（分号收口）。需要单独取句式时，用上方“只复制句式”。</p>
+            </div>
+
+            <!-- @web:remove -->
+            <!-- ai -->
+            <div class="tab-panel" data-panel="ai" id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
+              <div class="mini-banner">
+                <span class="sq-ico accent"><span data-icon="robot" data-size="19"></span></span>
+                <div><b>AI 只改内容，不改骨架</b><small>返回值必须通过 JSON 契约与逐条句式校验；失败时保留原文。</small></div>
+              </div>
+              <div class="pipe-status"><span id="aiConfigText">尚未配置模型 API</span><span class="api-state" id="aiApiState">未配置</span></div>
+              <div class="ref-chosen" id="aiRefSummary"></div>
+              <label class="check-row"><input type="checkbox" id="aiUseGithub" checked><span>把已选的 GitHub 参考摘要带入上下文（最多 3 个）</span></label>
+              <div class="ai-actions">
+                <button type="button" class="btn btn-primary btn-block" id="aiOptimizeBtn"><span data-icon="sparkle" data-size="16"></span>用 AI 优化提示词</button>
+                <button type="button" class="btn btn-quiet btn-block" id="aiConfigBtn"><span data-icon="gear" data-size="15"></span>配置模型 API</button>
+              </div>
+              <div class="ai-result" id="aiResult" aria-live="polite"></div>
+            </div>
+
+            <!-- /web:remove -->
+
+            <!-- archive + sync -->
+            <div class="tab-panel" data-panel="archive" id="panel-archive" role="tabpanel" aria-labelledby="tab-archive" hidden>
+              <div class="save-row"><button type="button" class="btn btn-primary btn-block" id="saveArchiveBtn2"><span data-icon="floppy-disk" data-size="16"></span>保存当前为存档</button></div>
+              <div class="panel-subhead"><span>本机存档</span><small id="archiveSummary">0 个</small></div>
+              <div class="archive-list" id="archiveList"></div>
+              <div class="import-row">
+                <button type="button" class="btn btn-outline btn-sm" id="importJsonBtn"><span data-icon="upload-simple" data-size="15"></span>导入 JSON</button>
+                <input type="file" id="importFile" accept=".json,application/json" hidden>
+                <button type="button" class="btn btn-quiet btn-sm" id="exportAllBtn"><span data-icon="archive" data-size="15"></span>导出全部</button>
+              </div>
+              <!-- @web:remove -->
+              <div class="user-backup-card" id="userBackupCard">
+                <div class="ub-head">
+                  <span class="sq-ico sm"><span data-icon="folder-open" data-size="17"></span></span>
+                  <div><b>user 备份记录</b><small id="userDirPath">根目录 / user</small></div>
+                  <button type="button" class="icon-btn sm" id="userRefreshBtn" aria-label="刷新 user 备份记录" title="刷新"><span data-icon="arrows-clockwise" data-size="14"></span></button>
+                </div>
+                <p class="ub-note">每次保存存档、导出 JSON 都会同步写入根目录 <code>user/</code>；可随时从这里恢复。</p>
+                <div class="ub-actions">
+                  <button type="button" class="btn btn-outline btn-sm" id="userRestoreBtn"><span data-icon="download-simple" data-size="14"></span>从 user 恢复存档</button>
+                </div>
+                <div class="user-list" id="userBackupList"></div>
+              </div>
+              <!-- /web:remove -->
+              <!-- @web:remove -->
+              <div class="dav-card">
+                <div class="dav-head">
+                  <div class="dav-title"><span class="sq-ico sm"><span data-icon="cloud-arrow-up" data-size="17"></span></span><div><b>WebDAV 增量同步</b><small id="davStateText">未开启</small></div></div>
+                  <label class="switch" title="开启或关闭 WebDAV 同步"><input type="checkbox" id="davEnableToggle" aria-label="开启或关闭 WebDAV 同步"><span aria-hidden="true"></span></label>
+                </div>
+                <div class="dav-stats" id="davStats">只上传变化的存档文件；未变化文件仅比对目录 ETag，不重复搬运。</div>
+                <div class="dav-actions">
+                  <button type="button" class="btn btn-outline btn-sm" id="davSyncBtn"><span data-icon="arrows-clockwise" data-size="15"></span>立即同步</button>
+                  <button type="button" class="btn btn-quiet btn-sm" id="davSettingsBtn"><span data-icon="gear" data-size="15"></span>同步设置</button>
+                </div>
+              </div>
+              <!-- /web:remove -->
+            </div>
+
+            <!-- @web:remove -->
+            <!-- github -->
+            <div class="tab-panel" data-panel="github" id="panel-github" role="tabpanel" aria-labelledby="tab-github" hidden>
+              <p class="panel-note">自动检索与纯静态前端、提示词工程、WebDAV 同步相关的高星仓库；选中后抓取 README 或架构摘要，带入 AI 优化的上下文。</p>
+              <form class="gh-search" id="githubSearchForm" role="search">
+                <span data-icon="github-logo" data-size="17"></span>
+                <label class="sr-only" for="githubQuery">搜索 GitHub 仓库</label>
+                <input id="githubQuery" placeholder="prompt engineering / static frontend / webdav sync" autocomplete="off">
+                <button type="submit" class="btn btn-primary btn-sm" id="githubSearchBtn"><span data-icon="magnifying-glass" data-size="14"></span>检索</button>
+              </form>
+              <div class="gh-chips" id="githubPresets" aria-label="推荐检索词">
+                <button type="button" class="gh-chip" data-gh-query="prompt engineering in:name,description,readme stars:>1500">Prompt 工程</button>
+                <button type="button" class="gh-chip" data-gh-query="vanilla javascript static site in:name,description stars:>300">纯静态前端</button>
+                <button type="button" class="gh-chip" data-gh-query="webdav sync in:name,description,readme stars:>50">WebDAV 同步</button>
+                <button type="button" class="gh-chip" data-gh-query="prompt optimizer in:name,description,readme stars:>200">提示词优化器</button>
+              </div>
+              <div class="gh-meta"><span id="githubMeta">正在准备检索…</span><button type="button" class="text-btn" id="githubRefresh">重新检索</button></div>
+              <div class="gh-selected" id="githubSelected" aria-live="polite"></div>
+              <div class="gh-list" id="githubList" aria-live="polite"></div>
+            </div>
+            <!-- /web:remove -->
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ══════════ SETTINGS MODAL ══════════ -->
+<div class="modal-backdrop" id="settingsModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <div><span class="overline">SETTINGS</span><h3 id="settingsTitle">设置</h3></div>
+      <button type="button" class="icon-btn" id="closeSettings" aria-label="关闭设置"><span data-icon="x" data-size="19"></span></button>
+    </div>
+    <div class="modal-tabs" role="tablist" aria-label="设置分区">
+      <button type="button" class="modal-tab is-active" data-settings-tab="prompt" role="tab" aria-selected="true">系统提示词</button>
+      <!-- @web:remove -->
+      <button type="button" class="modal-tab" data-settings-tab="api" role="tab" aria-selected="false">模型 API</button>
+      <button type="button" class="modal-tab" data-settings-tab="dav" role="tab" aria-selected="false">WebDAV 同步</button>
+      <button type="button" class="modal-tab" data-settings-tab="github" role="tab" aria-selected="false">GitHub 检索</button>
+      <!-- /web:remove -->
+    </div>
+    <form id="settingsForm" novalidate>
+      <div class="settings-pane" data-settings-pane="prompt">
+        <div class="field">
+          <div class="label-row"><label for="setSysPrompt">系统提示词（随指令一起发给 AI）</label><button type="button" class="text-btn" id="setSysReset">恢复默认</button></div>
+          <textarea id="setSysPrompt" rows="6" maxlength="1200" placeholder="写给模型的角色、边界与输出习惯…"></textarea>
+          <span class="hint">这段角色与边界会放在每条指令最前面，随「一键复制」一起复制并发送给 AI；留空则只发送分号句式。每个存档会记住自己的系统提示词。</span>
+          <div class="char-row"><span>会随「一键复制」一起输出</span><span id="setSysCount">0 / 1200</span></div>
+        </div>
+        <!-- @web:remove -->
+        <div class="field">
+          <div class="label-row"><label for="setAiSysPrompt">AI 优化器的系统指令（高级）</label><button type="button" class="text-btn" id="setAiSysReset">恢复默认</button></div>
+          <textarea id="setAiSysPrompt" rows="9" maxlength="6000" spellcheck="false" placeholder="调用「用 AI 优化提示词」时发给模型的 system 消息…"></textarea>
+          <span class="hint">点击「用 AI 优化提示词」时作为 system 消息发给模型。请保留内置的 JSON 契约（{"systemPrompt","blocks"}）与「动词：内容;」格式规则，否则模型返回可能无法通过校验、只能保留原稿。</span>
+        </div>
+        <!-- /web:remove -->
+        <div class="danger-zone" role="group" aria-label="本地数据">
+          <div class="dz-head">
+            <span class="label"><span data-icon="hard-drives" data-size="16"></span>本地数据</span>
+            <span class="dz-tag">DANGER ZONE</span>
+          </div>
+          <p>清除此应用在本机保存的所有草稿、存档、自定义动词、界面主题与设置，并恢复为初始状态。<!-- @web:remove -->桌面版会同时清空根目录 <code>user/</code> 下的备份记录。<!-- /web:remove -->此操作不可撤销。</p>
+          <button type="button" class="btn btn-danger-soft btn-sm" id="clearLocalDataBtn"><span data-icon="broom" data-size="15"></span>清除本地所有数据</button>
+          <div class="danger-confirm" id="clearConfirm" hidden>
+            <span>确定要清除所有本地数据吗？</span>
+            <button type="button" class="btn btn-danger btn-sm" id="clearConfirmBtn">确认清除</button>
+            <button type="button" class="btn btn-quiet btn-sm" id="clearCancelBtn">取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- @web:remove -->
+      <div class="settings-pane" data-settings-pane="api">
+        <div class="field">
+          <label for="setApiProvider">服务商预设</label>
+          <select id="setApiProvider">
+            <option value="openai">OpenAI</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="siliconflow">硅基流动</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="custom">自定义（OpenAI 兼容）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="setApiBase">Base URL</label><input id="setApiBase" type="url" placeholder="https://api.openai.com/v1" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="setApiModel">模型名称</label><input id="setApiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off" spellcheck="false"></div>
+        </div>
+        <div class="field">
+          <label for="setApiKey">API Key</label>
+          <input id="setApiKey" type="password" placeholder="sk-…" autocomplete="new-password" spellcheck="false">
+          <span class="hint">调用 <code>{Base URL}/chat/completions</code>。密钥只存在当前浏览器 localStorage，不写入导出 JSON、不同步到 WebDAV。若服务端未开放浏览器跨域，请在自建代理或支持 CORS 的网关上使用。</span>
+        </div>
+      </div>
+      <!-- /web:remove -->
+
+      <!-- @web:remove -->
+      <div class="settings-pane" data-settings-pane="dav" hidden>
+        <label class="check-line"><input type="checkbox" id="setDavEnabled"><span>开启 WebDAV 同步（关闭后不自动同步，也不允许手动同步）</span></label>
+        <label class="check-line"><input type="checkbox" id="setDavAuto" checked><span>存档变化后自动做增量同步（防抖 3 秒）</span></label>
+        <div class="field"><label for="setDavUrl">WebDAV 根地址</label><input id="setDavUrl" type="url" placeholder="https://dav.jianguoyun.com/dav/" autocomplete="off" spellcheck="false"></div>
+        <div class="field-row">
+          <div class="field"><label for="setDavUser">账号</label><input id="setDavUser" type="text" placeholder="邮箱或用户名" autocomplete="username"></div>
+          <div class="field"><label for="setDavPass">密码 / 应用密码</label><input id="setDavPass" type="password" placeholder="应用密码" autocomplete="new-password"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="setDavPath">远端目录</label><input id="setDavPath" type="text" placeholder="prompt-forge" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="setDavProxy">CORS 代理前缀（可选）</label><input id="setDavProxy" type="text" placeholder="https://proxy.example/?url=" autocomplete="off" spellcheck="false"></div>
+        </div>
+        <span class="hint">同步布局：<code>远端目录/docs/{存档id}.json</code>。每次先 PROPFIND 取 ETag；未变文件跳过，只 GET/PUT 发生变化的文件。删除以 <code>deleted:true</code> 墓碑传播；冲突按 updatedAt 较新者合并，写入附 If-Match。目录不存在时会自动 MKCOL。若浏览器报跨域错误，请填写代理前缀（目标 URL 会被 encodeURIComponent 后追加；含 <code>{url}</code> 时按该变量替换）。</span>
+        <div class="dav-test-result" id="davTestResult" role="status"></div>
+        <div style="margin-top:10px"><button type="button" class="btn btn-outline btn-sm" id="davTestBtn"><span data-icon="plugs" data-size="15"></span>用当前填写内容测试连接</button></div>
+      </div>
+      <!-- /web:remove -->
+
+      <!-- @web:remove -->
+      <div class="settings-pane" data-settings-pane="github" hidden>
+        <div class="field">
+          <label for="setGithubToken">GitHub Personal Access Token（可选）</label>
+          <input id="setGithubToken" type="password" placeholder="ghp_… 或 github_pat_…" autocomplete="new-password" spellcheck="false">
+          <span class="hint">不填也可检索（匿名限流更严）。填写只读 <code>public_repo</code> 权限的 Token 可提高检索限额，并允许读取选中仓库的 README。Token 只存在当前浏览器 localStorage，不写入导出 JSON，不同步到 WebDAV。</span>
+        </div>
+        <label class="check-line"><input type="checkbox" id="setGithubAuto" checked><span>首次打开时自动按 Prompt 工程关键词检索一次（缓存 12 小时）</span></label>
+        <span class="hint">检索结果排序：stars 降序 · 每次 6 条。被选中的仓库会保留在“已选上下文”中，最多 3 个；超出的请在面板中先移除。</span>
+      </div>
+
+      <!-- /web:remove -->
+      <div class="modal-foot">
+        <p class="privacy-note"><span data-icon="lock-key" data-size="14"></span><span><!-- @web:remove -->密钥、Token 与 WebDAV 密码只保存在此本机，不写入导出 JSON。桌面版数据写入根目录 <code>user/</code> 备份记录。<!-- /web:remove --><!-- @web:only -->所有数据只保存在此浏览器 localStorage，可随时在「设置 → 系统提示词」中一键清除。<!-- /web:only --></span></p>
+        <div class="modal-foot-btns">
+          <button type="button" class="btn btn-quiet" id="cancelSettings">取消</button>
+          <button type="submit" class="btn btn-primary" id="saveSettingsBtn">保存设置</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
